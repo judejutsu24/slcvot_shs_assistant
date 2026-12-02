@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-slcv-navy: #0f2744;
+  --color-slcv-navy-hover: #1a3a63;
+  --color-slcv-gold: #b45309;
+  --color-slcv-gold-bright: #d97706;
+  --color-slcv-canvas: #f7f8fa;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-slcv-canvas);
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@keyframes gentlePulseBar {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scaleY(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+.typing-bar {
+  animation: gentlePulseBar 1.1s ease-in-out infinite;
+}
+
+.typing-bar-delay-1 {
+  animation-delay: 0.15s;
+}
+
+.typing-bar-delay-2 {
+  animation-delay: 0.3s;
+}
