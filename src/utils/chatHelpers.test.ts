@@ -91,7 +91,7 @@ test('parseInlineFormatting splits bold, italic, and code spans without dropping
 });
 
 test('classifyChatError maps missing API key, rate limits, and server faults cleanly', () => {
-  assert.match(classifyChatError(503, 'MISSING_API_KEY'), /GEMINI_API_KEY/);
+  assert.match(classifyChatError(503, 'MISSING_API_KEY'), /GEMINI_API_KEY1/);
   assert.match(classifyChatError(429, 'RATE_LIMITED'), /many requests/);
   assert.equal(classifyChatError(400, undefined, 'Prompt too long'), 'Prompt too long');
   assert.notEqual(formatMessageTime(1710000000000, 'en-US'), '');

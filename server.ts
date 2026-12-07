@@ -82,7 +82,7 @@ function mapGeminiError(error: unknown): { status: number; code: string; message
     return {
       status: 403,
       code: 'MISSING_API_KEY',
-      message: 'The configured GEMINI_API_KEY was rejected. Please check your server environment configuration.',
+      message: 'The configured GEMINI_API_KEY1 was rejected. Please check your server environment configuration.',
     };
   }
 
@@ -102,11 +102,36 @@ function mapGeminiError(error: unknown): { status: number; code: string; message
     };
   }
 
+  if (status === 404 || /NOT_FOUND|is not found for API version/i.test(rawMessage)) {
+    return {
+      status: 404,
+      code: 'MODEL_NOT_FOUND',
+      message: `The configured model (${MODEL_ID}) was not found for this API key.`,
+    };
+  }
+
+  if (status === 503 || /UNAVAILABLE|high demand/i.test(rawMessage)) {
+    return {
+      status: 503,
+      code: 'SERVICE_BUSY',
+      message: 'The assistant model is experiencing temporary high demand. Please try again in a moment.',
+    };
+  }
+
   return {
     status: 500,
     code: 'UPSTREAM_ERROR',
     message: 'Unable to complete the assistant response right now. Please try again shortly.',
   };
+}
+
+function isTransientUpstreamError(error: unknown): boolean {
+  const errObj = error as { status?: number; message?: string } | undefined;
+  return errObj?.status === 503 || /UNAVAILABLE|high demand/i.test(errObj?.message || '');
+}
+
+async function sleep(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function createApp() {
@@ -145,11 +170,11 @@ async function createApp() {
       return;
     }
 
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    const apiKey = process.env.GEMINI_API_KEY1?.trim();
     if (!apiKey) {
       res.status(503).json({
         error:
-          'Live assistant responses require GEMINI_API_KEY to be configured in the server environment.',
+          'Live assistant responses require GEMINI_API_KEY1 to be configured in the server environment.',
         code: 'MISSING_API_KEY',
       });
       return;
@@ -169,13 +194,34 @@ async function createApp() {
     });
 
     try {
-      const stream = await ai.models.generateContentStream({
-        model: MODEL_ID,
-        contents,
-        config: {
-          systemInstruction: SLCV_SYSTEM_INSTRUCTION,
-        },
-      });
+      const retryDelays = [600, 1400];
+      let stream: Awaited<ReturnType<typeof ai.models.generateContentStream>> | undefined;
+      for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+        try {
+          stream = await ai.models.generateContentStream({
+            model: MODEL_ID,
+            contents,
+            config: {
+              systemInstruction: SLCV_SYSTEM_INSTRUCTION,
+            },
+          });
+          break;
+        } catch (err) {
+          if (
+            attempt < retryDelays.length &&
+            !clientDisconnected &&
+            isTransientUpstreamError(err)
+          ) {
+            await sleep(retryDelays[attempt]);
+            continue;
+          }
+          throw err;
+        }
+      }
+
+      if (!stream) {
+        throw new Error('Failed to initialize response stream.');
+      }
 
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -197,6 +243,11 @@ async function createApp() {
         res.end();
       }
     } catch (error) {
+      const rawErr = error as { status?: number; message?: string };
+      console.error('Gemini chat error:', {
+        status: rawErr?.status,
+        message: rawErr?.message?.replace(/AIza[0-9A-Za-z_-]+/g, '[REDACTED]'),
+      });
       const mapped = mapGeminiError(error);
       if (!res.headersSent) {
         res.status(mapped.status).json({ error: mapped.message, code: mapped.code });

@@ -215,7 +215,7 @@ export function classifyChatError(
   serverMessage?: string,
 ): string {
   if (code === 'MISSING_API_KEY' || status === 401 || status === 403) {
-    return 'Live assistant responses require GEMINI_API_KEY to be configured on the server. You can still browse the SHS Strands, Admissions, and Campus Info sections.';
+    return 'Live assistant responses require GEMINI_API_KEY1 to be configured on the server. You can still browse the SHS Strands, Admissions, and Campus Info sections.';
   }
   if (status === 429 || code === 'RATE_LIMITED') {
     return 'The assistant is receiving many requests right now. Please wait a moment and try again.';
